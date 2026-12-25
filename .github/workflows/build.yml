@@ -1,0 +1,72 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Release signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+          KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          # A permanent key comes from repository secrets (KEYSTORE_B64 + KEYSTORE_PASSWORD) so updates install over each other.
+          # Without them a throw-away key is used: the APK installs, but updating needs an uninstall first.
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/osm.jks"
+            PASS="$KEYSTORE_PASS"
+          else
+            echo "::warning::KEYSTORE_B64 is not set: release is signed with a throw-away key"
+            PASS="$(openssl rand -hex 16)"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/osm.jks" -storepass "$PASS" -keypass "$PASS" \
+              -alias osm -keyalg RSA -keysize 4096 -validity 36500 -dname "CN=OpenStateMap"
+          fi
+          {
+            echo "RELEASE_STORE_FILE=$RUNNER_TEMP/osm.jks"
+            echo "RELEASE_STORE_PASSWORD=$PASS"
+            echo "RELEASE_KEY_ALIAS=osm"
+            echo "RELEASE_KEY_PASSWORD=$PASS"
+          } >> local.properties
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Build release APK
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OpenStateMap-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: OpenStateMap-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: warn
