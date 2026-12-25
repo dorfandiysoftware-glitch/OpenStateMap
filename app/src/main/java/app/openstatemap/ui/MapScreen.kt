@@ -134,15 +134,15 @@ fun MapScreen(
                 SettingRow(stringResource(R.string.settings_haptics), stringResource(R.string.settings_haptics_desc), settings.haptics) {
                     // Feedback is decided by the NEW value so turning it on is felt and turning it off is silent.
                     if (it) haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                    settings.setHaptics(it)
+                    settings.updateHaptics(it)
                 }
                 SettingRow(stringResource(R.string.settings_dynamic), stringResource(R.string.settings_dynamic_desc), settings.dynamicColor) {
                     tick(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                    settings.setDynamicColor(it)
+                    settings.updateDynamicColor(it)
                 }
                 SettingRow(stringResource(R.string.settings_labels), stringResource(R.string.settings_labels_desc), settings.ukrainianLabels) {
                     tick(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                    settings.setUkrainianLabels(it)
+                    settings.updateUkrainianLabels(it)
                 }
                 Text(stringResource(R.string.about_title), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.about_text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

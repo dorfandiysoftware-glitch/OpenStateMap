@@ -15,7 +15,7 @@ class Settings(context: Context) {
     var ukrainianLabels by mutableStateOf(sp.getBoolean("labels_uk", true))
         private set
 
-    fun setHaptics(v: Boolean) { haptics = v; sp.edit().putBoolean("haptics", v).apply() }
-    fun setDynamicColor(v: Boolean) { dynamicColor = v; sp.edit().putBoolean("dynamic", v).apply() }
-    fun setUkrainianLabels(v: Boolean) { ukrainianLabels = v; sp.edit().putBoolean("labels_uk", v).apply() }
+    fun updateHaptics(v: Boolean) { haptics = v; sp.edit().putBoolean("haptics", v).apply() }
+    fun updateDynamicColor(v: Boolean) { dynamicColor = v; sp.edit().putBoolean("dynamic", v).apply() }
+    fun updateUkrainianLabels(v: Boolean) { ukrainianLabels = v; sp.edit().putBoolean("labels_uk", v).apply() }
 }
