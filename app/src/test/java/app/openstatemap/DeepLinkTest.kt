@@ -42,9 +42,21 @@ class DeepLinkTest {
 
     @Test fun parsesBothResponseShapes() {
         val bare = FrontLineRepository.parse("""{"type":"FeatureCollection","features":[]}""")
-        assertNull(bare.publishedAt)
-        val wrapped = FrontLineRepository.parse("""{"id":5,"datetime":"2026-12-25T10:00:00+00:00","map":{"type":"FeatureCollection","features":[]}}""")
-        assertEquals("2026-12-25T10:00:00+00:00", wrapped.publishedAt)
+        assertNull(bare.time)
+        val wrapped = FrontLineRepository.parse("""{"id":1700000000,"datetime":"2026-12-25T10:00:00+00:00","map":{"type":"FeatureCollection","features":[]}}""")
+        assertEquals(1700000000L, wrapped.id)
+        assertEquals(java.time.Instant.parse("2026-12-25T10:00:00Z"), wrapped.time)
         assertTrue(wrapped.geoJson.contains("FeatureCollection"))
+        val idOnly = FrontLineRepository.parse("""{"id":1700000000,"map":{"type":"FeatureCollection","features":[]}}""")
+        assertEquals(java.time.Instant.ofEpochSecond(1700000000L), idOnly.time)
+    }
+
+    @Test fun parsesSnapshotLists() {
+        val objs = FrontLineRepository.parseList("""[{"id":1700086400},{"id":1700000000,"datetime":"2023-11-14T22:13:20+00:00"},{"id":1700000000}]""")
+        assertEquals(listOf(1700000000L, 1700086400L), objs.map { it.id })
+        val nums = FrontLineRepository.parseList("[1700086400, 1700000000]")
+        assertEquals(listOf(1700000000L, 1700086400L), nums.map { it.id })
+        val wrapped = FrontLineRepository.parseList("""{"history":[{"id":5000000000}]}""")
+        assertEquals(1, wrapped.size)
     }
 }
