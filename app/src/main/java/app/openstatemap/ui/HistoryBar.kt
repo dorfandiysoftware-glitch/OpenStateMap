@@ -1,12 +1,9 @@
 package app.openstatemap.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -15,15 +12,14 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Today
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -32,7 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.res.stringResource
@@ -76,51 +72,43 @@ fun HistoryBar(
     var picking by remember { mutableStateOf(false) }
     var sliderValue by remember { mutableStateOf<Float?>(null) }
 
-    Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (hasHistory && mode == HistoryMode.ARROWS) {
-                    IconButton(onClick = {
-                        if (state.index > 0) { tick(HapticFeedbackType.SegmentTick); onSelect(state.index - 1) } else tick(HapticFeedbackType.Reject)
-                    }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.previous_day)) }
-                }
-                Text(
-                    status,
-                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (state.error) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 2,
-                )
-                if (hasHistory && mode == HistoryMode.ARROWS) {
-                    IconButton(onClick = {
-                        if (state.index < snaps.lastIndex) { tick(HapticFeedbackType.SegmentTick); onSelect(state.index + 1) } else tick(HapticFeedbackType.Reject)
-                    }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.next_day)) }
-                }
-                if (hasHistory && mode == HistoryMode.CALENDAR) {
-                    FilledTonalButton(onClick = { tick(HapticFeedbackType.ContextClick); picking = true }) {
-                        Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp))
-                        Text(stringResource(R.string.pick_date), Modifier.padding(start = 8.dp))
-                    }
-                }
-                if (hasHistory && !state.isLatest) {
-                    IconButton(onClick = { tick(HapticFeedbackType.Confirm); onSelectLatest() }) { Icon(Icons.Rounded.Today, stringResource(R.string.latest)) }
-                }
-                if (state.loading) {
-                    LoadingIndicator(Modifier.size(44.dp))
-                } else {
-                    FilledTonalIconButton(onClick = { tick(HapticFeedbackType.ContextClick); onRefresh() }) {
-                        Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh))
-                    }
-                }
+    val prevNext = hasHistory && mode == HistoryMode.ARROWS
+    HorizontalFloatingToolbar(
+        expanded = true,
+        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
+        leadingContent = {
+            if (prevNext) {
+                IconButton(onClick = {
+                    if (state.index > 0) { tick(HapticFeedbackType.SegmentTick); onSelect(state.index - 1) } else tick(HapticFeedbackType.Reject)
+                }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, stringResource(R.string.previous_day)) }
+            } else if (hasHistory && mode == HistoryMode.SLIDER) {
+                Text(status, Modifier.padding(horizontal = 12.dp).width(112.dp), style = MaterialTheme.typography.labelLarge, maxLines = 2)
             }
-            if (hasHistory && mode == HistoryMode.SLIDER) {
+        },
+        trailingContent = {
+            if (prevNext) {
+                IconButton(onClick = {
+                    if (state.index < snaps.lastIndex) { tick(HapticFeedbackType.SegmentTick); onSelect(state.index + 1) } else tick(HapticFeedbackType.Reject)
+                }) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, stringResource(R.string.next_day)) }
+            }
+            if (hasHistory && !state.isLatest) {
+                IconButton(onClick = { tick(HapticFeedbackType.Confirm); onSelectLatest() }) { Icon(Icons.Rounded.Today, stringResource(R.string.latest)) }
+            }
+            if (state.loading) {
+                LoadingIndicator(Modifier.size(40.dp))
+            } else {
+                IconButton(onClick = { tick(HapticFeedbackType.ContextClick); onRefresh() }) { Icon(Icons.Rounded.Refresh, stringResource(R.string.refresh)) }
+            }
+        },
+    ) {
+        when {
+            hasHistory && mode == HistoryMode.SLIDER -> {
                 val max = snaps.lastIndex.toFloat()
                 val shown = sliderValue ?: state.index.toFloat()
                 Slider(
                     value = shown,
                     onValueChange = {
-                        val old = Math.round(shown)
-                        if (Math.round(it) != old) tick(HapticFeedbackType.SegmentFrequentTick)
+                        if (Math.round(it) != Math.round(shown)) tick(HapticFeedbackType.SegmentFrequentTick)
                         sliderValue = it
                     },
                     onValueChangeFinished = {
@@ -128,17 +116,22 @@ fun HistoryBar(
                         sliderValue = null
                     },
                     valueRange = 0f..max,
-                    modifier = Modifier.padding(horizontal = 12.dp),
+                    modifier = Modifier.width(170.dp),
                 )
-                sliderValue?.let { v ->
-                    Text(
-                        fmtDate(snaps.getOrNull(Math.round(v))?.time, locale),
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+            }
+            hasHistory && mode == HistoryMode.CALENDAR -> {
+                TextButton(onClick = { tick(HapticFeedbackType.ContextClick); picking = true }) {
+                    Icon(Icons.Rounded.CalendarMonth, null, Modifier.size(18.dp))
+                    Text(status, Modifier.padding(start = 8.dp), maxLines = 1)
                 }
             }
+            else -> Text(
+                sliderValue?.let { fmtDate(snaps.getOrNull(Math.round(it))?.time, locale) } ?: status,
+                modifier = Modifier.padding(horizontal = 8.dp).widthIn(min = 120.dp),
+                style = MaterialTheme.typography.titleMediumEmphasized,
+                color = if (state.error) MaterialTheme.colorScheme.error else Color.Unspecified,
+                maxLines = 2,
+            )
         }
     }
 

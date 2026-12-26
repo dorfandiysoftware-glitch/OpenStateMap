@@ -1,7 +1,11 @@
 package app.openstatemap.ui
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.graphics.PointF
 import android.graphics.RectF
+import android.view.Gravity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -14,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.PathParser
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import app.openstatemap.data.FrontParser
@@ -26,7 +31,6 @@ import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
-import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.FillLayer
 import org.maplibre.android.style.layers.LineLayer
 import org.maplibre.android.style.layers.PropertyFactory
@@ -36,20 +40,56 @@ import org.maplibre.android.style.sources.GeoJsonSource
 private const val SRC = "front"
 
 /** What the user tapped on the map. */
-data class FeatureInfo(val title: String, val description: String, val kind: String, val color: String)
+data class FeatureInfo(val title: String, val description: String, val kind: String, val color: String, val areaKm2: Double)
+
+private const val PLANE = "M21,16v-2l-8,-5V3.5c0,-0.83 -0.67,-1.5 -1.5,-1.5S10,2.67 10,3.5V9l-8,5v2l8,-2.5V19l-2,1.5V22l3.5,-1l3.5,1v-1.5L13,19v-5.5L21,16z"
+
+/** Round map pins drawn in code: red cross for enemy units, blue plane for airports, white dot for other places. */
+private fun pin(kind: String, density: Float): Bitmap {
+    val size = (30 * density).toInt()
+    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val c = Canvas(bmp)
+    val r = size / 2f
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+    val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f * density; color = 0xFF000000.toInt() }
+    when (kind) {
+        "pin-unit" -> {
+            fill.color = 0xFFE5484D.toInt()
+            c.drawCircle(r, r, r - density, fill); c.drawCircle(r, r, r - density, ring)
+            glyph.style = Paint.Style.STROKE; glyph.strokeWidth = 3f * density; glyph.strokeCap = Paint.Cap.ROUND
+            val d = size * 0.28f
+            c.drawLine(r - d, r - d, r + d, r + d, glyph); c.drawLine(r - d, r + d, r + d, r - d, glyph)
+        }
+        "pin-airport" -> {
+            fill.color = 0xFF4DA3FF.toInt()
+            c.drawCircle(r, r, r - density, fill); c.drawCircle(r, r, r - density, ring)
+            val path = PathParser.createPathFromPathData(PLANE)
+            val scale = size * 0.62f / 24f
+            c.save(); c.translate(size * 0.19f, size * 0.19f); c.scale(scale, scale); c.drawPath(path, glyph); c.restore()
+        }
+        else -> {
+            fill.color = 0xFFFFFFFF.toInt()
+            val rr = r * 0.55f
+            c.drawCircle(r, r, rr, fill); c.drawCircle(r, r, rr, ring)
+        }
+    }
+    return bmp
+}
 
 private fun kindIs(vararg kinds: String): Expression =
     Expression.any(*kinds.map { Expression.eq(Expression.get("_kind"), Expression.literal(it)) }.toTypedArray())
 
 private fun colorExpr(): Expression = Expression.toColor(Expression.get("_color"))
 
-private fun applyFront(style: Style, geoJson: String, ukrainian: Boolean) {
+private fun applyFront(style: Style, geoJson: String, ukrainian: Boolean, density: Float) {
     val existing = style.getSourceAs<GeoJsonSource>(SRC)
     if (existing != null) {
         existing.setGeoJson(geoJson)
         return
     }
     val labelKey = if (ukrainian) "_label_uk" else "_label_en"
+    listOf("pin-unit", "pin-airport", "pin-place").forEach { style.addImage(it, pin(it, density)) }
     style.addSource(GeoJsonSource(SRC, geoJson))
     style.addLayerBelow(
         FillLayer("front-fill", SRC).withProperties(
@@ -68,14 +108,14 @@ private fun applyFront(style: Style, geoJson: String, ukrainian: Boolean) {
         MapStyle.BEFORE_LABELS,
     )
     style.addLayer(
-        CircleLayer("front-points", SRC).withProperties(
-            PropertyFactory.circleRadius(
-                Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(4, 3f), Expression.stop(10, 7f))
+        SymbolLayer("front-points", SRC).withProperties(
+            PropertyFactory.iconImage(Expression.get("_img")),
+            PropertyFactory.iconAllowOverlap(true),
+            PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconSize(
+                Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(4, 0.55f), Expression.stop(10, 1f))
             ),
-            PropertyFactory.circleColor(colorExpr()),
-            PropertyFactory.circleStrokeColor("#000000"),
-            PropertyFactory.circleStrokeWidth(1.5f),
-        ).also { it.setFilter(kindIs(FrontParser.UNIT, FrontParser.PLACE)) }
+        ).also { it.setFilter(kindIs(FrontParser.UNIT, FrontParser.PLACE, FrontParser.AIRPORT)) }
     )
     style.addLayer(
         SymbolLayer("front-labels", SRC).withProperties(
@@ -85,11 +125,11 @@ private fun applyFront(style: Style, geoJson: String, ukrainian: Boolean) {
             PropertyFactory.textColor("#FFFFFF"),
             PropertyFactory.textHaloColor("#000000"),
             PropertyFactory.textHaloWidth(1.4f),
-            PropertyFactory.textOffset(arrayOf(0f, 0.9f)),
+            PropertyFactory.textOffset(arrayOf(0f, 1.5f)),
             PropertyFactory.textAnchor("top"),
             PropertyFactory.textOptional(true),
         ).also {
-            it.setFilter(kindIs(FrontParser.UNIT, FrontParser.PLACE, FrontParser.AREA))
+            it.setFilter(kindIs(FrontParser.UNIT, FrontParser.PLACE, FrontParser.AIRPORT))
             it.setMinZoom(5.5f)
         }
     )
@@ -108,6 +148,8 @@ fun FrontMap(
     camera: LinkCamera?,
     cameraToken: Int,
     onFeature: (FeatureInfo?) -> Unit,
+    insetTopPx: Int,
+    bottomBarPx: Int,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -117,6 +159,7 @@ fun FrontMap(
     var style by remember { mutableStateOf<Style?>(null) }
     val uk by rememberUpdatedState(ukrainianLabels)
     val onFeatureState by rememberUpdatedState(onFeature)
+    val density = context.resources.displayMetrics.density
 
     DisposableEffect(lifecycle, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -147,7 +190,7 @@ fun FrontMap(
                     val suffix = if (uk) "uk" else "en"
                     val title = hit.getStringProperty("_label_$suffix").orEmpty().ifBlank { hit.getStringProperty("_label_en").orEmpty() }
                     val desc = hit.getStringProperty("_desc_$suffix").orEmpty().ifBlank { hit.getStringProperty("_desc_en").orEmpty() }
-                    onFeatureState(FeatureInfo(title, desc, hit.getStringProperty("_kind").orEmpty(), hit.getStringProperty("_color").orEmpty()))
+                    onFeatureState(FeatureInfo(title, desc, hit.getStringProperty("_kind").orEmpty(), hit.getStringProperty("_color").orEmpty(), hit.getNumberProperty("_area")?.toDouble() ?: 0.0))
                     true
                 }
             }
@@ -166,7 +209,17 @@ fun FrontMap(
     // Draw / update the front line.
     LaunchedEffect(style, geoJson, version) {
         val s = style ?: return@LaunchedEffect
-        if (geoJson != null) applyFront(s, geoJson, uk)
+        if (geoJson != null) applyFront(s, geoJson, uk, density)
+    }
+
+    // Keep the compass below the status bar and the "i" attribution button above our toolbar.
+    LaunchedEffect(map, insetTopPx, bottomBarPx) {
+        val m = map ?: return@LaunchedEffect
+        val edge = (12 * density).toInt()
+        m.uiSettings.compassGravity = Gravity.TOP or Gravity.START
+        m.uiSettings.setCompassMargins(edge, insetTopPx + edge, 0, 0)
+        m.uiSettings.attributionGravity = Gravity.BOTTOM or Gravity.START
+        m.uiSettings.setAttributionMargins(edge, 0, 0, bottomBarPx + edge)
     }
 
     LaunchedEffect(map, cameraToken) {

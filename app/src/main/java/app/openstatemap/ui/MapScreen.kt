@@ -17,11 +17,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonMenu
+import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -43,6 +47,7 @@ import app.openstatemap.R
 import app.openstatemap.Settings
 import app.openstatemap.data.FrontParser
 import app.openstatemap.data.LinkCamera
+import java.text.NumberFormat
 import java.time.LocalDate
 
 fun parseColor(hex: String, fallback: Color = Color(0xFFE5484D)): Color =
@@ -56,7 +61,8 @@ fun kindName(kind: String): String = when (kind) {
     FrontParser.FORT -> stringResource(R.string.kind_fort)
     FrontParser.UNIT -> stringResource(R.string.kind_unit)
     FrontParser.PLACE -> stringResource(R.string.kind_place)
-    else -> stringResource(R.string.kind_area)
+    FrontParser.AIRPORT -> stringResource(R.string.kind_airport)
+    else -> stringResource(R.string.kind_gray)
 }
 
 @Composable
@@ -78,7 +84,12 @@ fun MapScreen(
     val ukrainian = locale.language == "uk"
     var showSettings by remember { mutableStateOf(false) }
     var showLegend by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     var feature by remember { mutableStateOf<FeatureInfo?>(null) }
+    val density = LocalDensity.current
+    val insets = WindowInsets.safeDrawing
+    val toolbarSpace = 96.dp
+    val numbers = NumberFormat.getIntegerInstance(locale)
 
     Box(Modifier.fillMaxSize()) {
         FrontMap(
@@ -89,27 +100,14 @@ fun MapScreen(
             camera = camera,
             cameraToken = cameraToken,
             onFeature = { feature = it; if (it != null) tick(HapticFeedbackType.ContextClick) },
+            insetTopPx = insets.getTop(density),
+            bottomBarPx = insets.getBottom(density) + with(density) { toolbarSpace.toPx() }.toInt(),
             modifier = Modifier.fillMaxSize(),
         )
 
+        // Info cards at the top so they never cover the history toolbar.
         Column(
-            Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SmallFloatingActionButton(
-                onClick = { tick(HapticFeedbackType.ContextClick); showLegend = !showLegend },
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ) { Icon(Icons.Rounded.Layers, stringResource(R.string.legend)) }
-            SmallFloatingActionButton(
-                onClick = { tick(HapticFeedbackType.ContextClick); showSettings = true },
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ) { Icon(Icons.Rounded.Settings, stringResource(R.string.settings)) }
-        }
-
-        Column(
-            Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp).fillMaxWidth(),
+            Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 64.dp, end = 12.dp, top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             val info = feature
@@ -119,17 +117,42 @@ fun MapScreen(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Box(Modifier.size(12.dp).clip(CircleShape).background(parseColor(info.color)))
-                                Text(kindName(info.kind), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(kindName(info.kind), style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (info.title.isNotBlank()) Text(info.title, style = MaterialTheme.typography.titleMedium)
+                            if (info.title.isNotBlank()) Text(info.title, style = MaterialTheme.typography.titleMediumEmphasized)
+                            if (info.areaKm2 > 0) Text(stringResource(R.string.area_km2, numbers.format(info.areaKm2)), style = MaterialTheme.typography.bodyMedium)
                             if (info.description.isNotBlank()) Text(info.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { feature = null }) { Icon(Icons.Rounded.Close, stringResource(R.string.close)) }
                     }
                 }
             }
-            if (showLegend) LegendCard(state.front?.legend.orEmpty())
+            if (showLegend) LegendCard(state.front?.legend.orEmpty(), numbers)
+        }
+
+        Box(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) {
             HistoryBar(state, settings.historyMode, locale, ::tick, onRefresh, onSelect, onSelectLatest, onSelectDate)
+        }
+
+        FloatingActionButtonMenu(
+            expanded = menuOpen,
+            modifier = Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(end = 12.dp, bottom = toolbarSpace),
+            button = {
+                ToggleFloatingActionButton(checked = menuOpen, onCheckedChange = { tick(HapticFeedbackType.ContextClick); menuOpen = it }) {
+                    Icon(if (menuOpen) Icons.Rounded.Close else Icons.Rounded.Menu, stringResource(R.string.menu))
+                }
+            },
+        ) {
+            FloatingActionButtonMenuItem(
+                onClick = { tick(HapticFeedbackType.ContextClick); showLegend = !showLegend; menuOpen = false },
+                icon = { Icon(Icons.Rounded.Layers, null) },
+                text = { Text(stringResource(R.string.legend)) },
+            )
+            FloatingActionButtonMenuItem(
+                onClick = { tick(HapticFeedbackType.ContextClick); showSettings = true; menuOpen = false },
+                icon = { Icon(Icons.Rounded.Settings, null) },
+                text = { Text(stringResource(R.string.settings)) },
+            )
         }
     }
 
@@ -139,17 +162,20 @@ fun MapScreen(
 }
 
 @Composable
-private fun LegendCard(legend: List<FrontParser.LegendEntry>) {
+private fun LegendCard(legend: List<FrontParser.LegendEntry>, numbers: NumberFormat) {
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.legend), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.legend), style = MaterialTheme.typography.titleSmallEmphasized)
             if (legend.isEmpty()) {
                 Text(stringResource(R.string.status_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             legend.forEach { e ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(Modifier.size(16.dp).clip(CircleShape).background(parseColor(e.color)))
-                    Text(kindName(e.kind), style = MaterialTheme.typography.bodyLarge)
+                    Text(kindName(e.kind), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    if (e.areaKm2 >= 1.0) {
+                        Text(stringResource(R.string.area_km2, numbers.format(e.areaKm2)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }

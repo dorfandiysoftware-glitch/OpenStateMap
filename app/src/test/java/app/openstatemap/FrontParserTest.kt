@@ -27,7 +27,7 @@ class FrontParserTest {
 
     @Test fun unitsPlacesAndAreas() {
         val r = FrontParser.process(fc(point("19th Motor Rifle Division///19-та мотострілецька дивізія"), point("Kramatorsk"), poly("Pokrovsk direction")))
-        assertEquals(listOf("unit", "place", "area"), kinds(r))
+        assertEquals(listOf("unit", "place", "gray"), kinds(r))
     }
 
     @Test fun picksLanguageParts() {
@@ -53,5 +53,32 @@ class FrontParserTest {
         assertEquals("Hello world", p.getString("_desc_en"))
         assertEquals("", p.getString("_label_en"))
         assertTrue(p.getString("_color").startsWith("#"))
+    }
+
+    @Test fun iconMarkersInDescription() {
+        val enemy = """{"type":"Feature","properties":{"name":"1st brigade","description":"{icon=enemy} 12th Army Corps"},"geometry":{"type":"Point","coordinates":[31,48]}}"""
+        val air = """{"type":"Feature","properties":{"name":"Saky","description":"{icon=aeroport}"},"geometry":{"type":"Point","coordinates":[33,45]}}"""
+        val r = FrontParser.process(fc(enemy, air))
+        assertEquals(listOf("unit", "airport"), kinds(r))
+        val p = JSONObject(r.geoJson).getJSONArray("features").getJSONObject(0).getJSONObject("properties")
+        assertEquals("12th Army Corps", p.getString("_desc_en"))
+        assertEquals("pin-unit", p.getString("_img"))
+        assertEquals("pin-airport", JSONObject(r.geoJson).getJSONArray("features").getJSONObject(1).getJSONObject("properties").getString("_img"))
+    }
+
+    @Test fun areaOfOneDegreeSquareNearEquator() {
+        // 1° x 1° at the equator is about 12 364 km².
+        val sq = """{"type":"Feature","properties":{"name":"Occupied"},"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}}"""
+        val r = FrontParser.process(fc(sq))
+        assertEquals(12364.0, r.legend.single().areaKm2, 60.0)
+    }
+
+    @Test fun holesAreSubtracted() {
+        val outer = "[[0,0],[2,0],[2,2],[0,2],[0,0]]"
+        val hole = "[[0.5,0.5],[1.5,0.5],[1.5,1.5],[0.5,1.5],[0.5,0.5]]"
+        val f = """{"type":"Feature","properties":{"name":"Liberated"},"geometry":{"type":"Polygon","coordinates":[$outer,$hole]}}"""
+        val withHole = FrontParser.process(fc(f)).legend.single().areaKm2
+        val solid = FrontParser.process(fc(f.replace(",$hole", ""))).legend.single().areaKm2
+        assertTrue(withHole < solid * 0.8)
     }
 }

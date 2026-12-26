@@ -27,7 +27,6 @@
     <string name="kind_fort">Fortifications</string>
     <string name="kind_unit">Military unit</string>
     <string name="kind_place">Place</string>
-    <string name="kind_area">Direction / area</string>
     <string name="setting_language">Language</string>
     <string name="lang_system">System</string>
     <string name="setting_theme">Theme</string>
@@ -43,4 +42,7 @@
     <string name="history_calendar">Calendar</string>
     <string name="history_slider">Slider</string>
     <string name="setting_feedback">Feedback</string>
+    <string name="area_km2">%1$s km²</string>
+    <string name="kind_airport">Airport</string>
+    <string name="menu">Menu</string>
 </resources>

@@ -27,7 +27,6 @@
     <string name="kind_fort">Укріплення</string>
     <string name="kind_unit">Військовий підрозділ</string>
     <string name="kind_place">Місце</string>
-    <string name="kind_area">Напрямок / ділянка</string>
     <string name="setting_language">Мова</string>
     <string name="lang_system">Системна</string>
     <string name="setting_theme">Тема</string>
@@ -43,4 +42,7 @@
     <string name="history_calendar">Календар</string>
     <string name="history_slider">Повзунок</string>
     <string name="setting_feedback">Відгук</string>
+    <string name="area_km2">%1$s км²</string>
+    <string name="kind_airport">Аеропорт</string>
+    <string name="menu">Меню</string>
 </resources>
