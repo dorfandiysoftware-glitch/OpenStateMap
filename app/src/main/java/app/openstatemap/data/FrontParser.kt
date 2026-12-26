@@ -99,7 +99,6 @@ object FrontParser {
             else -> GRAY
         }
     }
-    }
 
     private fun ringKm2(ring: JSONArray): Double {
         var sum = 0.0
