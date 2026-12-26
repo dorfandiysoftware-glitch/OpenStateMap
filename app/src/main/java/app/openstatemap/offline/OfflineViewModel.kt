@@ -87,7 +87,7 @@ class OfflineViewModel(private val app: Application) : AndroidViewModel(app) {
         })
         region.getStatus(object : OfflineRegion.OfflineRegionStatusCallback {
             override fun onStatus(status: OfflineRegionStatus?) { if (status != null) update(region.id, status) }
-            override fun onError(error: String) = Unit
+            override fun onError(error: String?) = Unit
         })
     }
 
