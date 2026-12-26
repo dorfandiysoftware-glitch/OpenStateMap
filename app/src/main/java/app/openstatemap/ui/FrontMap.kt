@@ -215,6 +215,8 @@ fun FrontMap(
     options: MapOptions,
     camera: LinkCamera?,
     cameraToken: Int,
+    jump: LinkCamera?,
+    jumpToken: Int,
     onFeature: (FeatureInfo?) -> Unit,
     onCenter: (Double, Double) -> Unit,
     onViewport: (org.maplibre.android.geometry.LatLngBounds, Double) -> Unit,
@@ -313,6 +315,13 @@ fun FrontMap(
     LaunchedEffect(map, cameraToken) {
         val m = map ?: return@LaunchedEffect
         val c = camera ?: return@LaunchedEffect
+        val update = CameraUpdateFactory.newLatLngZoom(LatLng(c.lat, c.lon), c.zoom)
+        if (animate) m.animateCamera(update) else m.moveCamera(update)
+    }
+
+    LaunchedEffect(map, jumpToken) {
+        val m = map ?: return@LaunchedEffect
+        val c = jump ?: return@LaunchedEffect
         val update = CameraUpdateFactory.newLatLngZoom(LatLng(c.lat, c.lon), c.zoom)
         if (animate) m.animateCamera(update) else m.moveCamera(update)
     }

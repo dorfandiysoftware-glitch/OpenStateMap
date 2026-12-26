@@ -88,4 +88,10 @@
     <string name="offline_no_viewport">Закрийте вікно й спершу посуньте мапу.</string>
     <string name="offline_failed">Помилка: %1$s</string>
     <string name="offline_note">Тайли надають OpenFreeMap (Стандартний, Детальний) і EOX Sentinel-2 cloudless (Супутник, некомерційно). Завантажуйте лише потрібні ділянки.</string>
+    <string name="search">Пошук</string>
+    <string name="search_hint">Місто або село</string>
+    <string name="search_clear">Очистити</string>
+    <string name="search_none">Нічого не знайдено</string>
+    <string name="search_error">Помилка пошуку: %1$s</string>
+    <string name="search_credit">Пошук через Nominatim · © учасники OpenStreetMap. Запит надсилається на nominatim.openstreetmap.org.</string>
 </resources>

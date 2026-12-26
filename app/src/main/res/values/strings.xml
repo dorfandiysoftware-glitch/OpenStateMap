@@ -88,4 +88,10 @@
     <string name="offline_no_viewport">Close this window and move the map first.</string>
     <string name="offline_failed">Error: %1$s</string>
     <string name="offline_note">Map tiles come from OpenFreeMap (Standard, Detailed) and EOX Sentinel-2 cloudless (Satellite, non-commercial). Please keep downloads to the areas you need.</string>
+    <string name="search">Search</string>
+    <string name="search_hint">Town or village</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_none">Nothing found</string>
+    <string name="search_error">Search failed: %1$s</string>
+    <string name="search_credit">Search by Nominatim · © OpenStreetMap contributors. The query is sent to nominatim.openstreetmap.org.</string>
 </resources>

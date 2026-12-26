@@ -1,0 +1,63 @@
+{
+  "version": 8,
+  "name": "OpenStateMap offline satellite",
+  "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  "sources": {
+    "omt": {
+      "type": "vector",
+      "url": "https://tiles.openfreemap.org/planet"
+    },
+    "sat": {
+      "type": "raster",
+      "tileSize": 256,
+      "maxzoom": 13,
+      "tiles": [
+        "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg"
+      ]
+    }
+  },
+  "layers": [
+    {
+      "id": "bg",
+      "type": "background",
+      "paint": {
+        "background-color": "#000000"
+      }
+    },
+    {
+      "id": "sat",
+      "type": "raster",
+      "source": "sat"
+    },
+    {
+      "id": "l-regular",
+      "type": "symbol",
+      "source": "omt",
+      "source-layer": "place",
+      "layout": {
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-font": [
+          "Noto Sans Regular"
+        ]
+      }
+    },
+    {
+      "id": "l-bold",
+      "type": "symbol",
+      "source": "omt",
+      "source-layer": "place",
+      "layout": {
+        "text-field": [
+          "get",
+          "name"
+        ],
+        "text-font": [
+          "Noto Sans Bold"
+        ]
+      }
+    }
+  ]
+}

@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.ToggleFloatingActionButton
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -101,6 +102,9 @@ fun MapScreen(
     val numbers = NumberFormat.getIntegerInstance(locale)
     var viewport by remember { mutableStateOf<Pair<org.maplibre.android.geometry.LatLngBounds, Double>?>(null) }
     var showOffline by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    var jump by remember { mutableStateOf<LinkCamera?>(null) }
+    var jumpToken by remember { mutableStateOf(0) }
     var center by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     val imperial = settings.imperial
 
@@ -113,6 +117,8 @@ fun MapScreen(
             options = settings.mapOptions,
             camera = camera,
             cameraToken = cameraToken,
+            jump = jump,
+            jumpToken = jumpToken,
             onFeature = { feature = it; if (it != null) tick(HapticFeedbackType.ContextClick) },
             onCenter = { la, lo -> center = la to lo },
             onViewport = { b, z -> viewport = b to z },
@@ -171,6 +177,11 @@ fun MapScreen(
             },
         ) {
             FloatingActionButtonMenuItem(
+                onClick = { tick(HapticFeedbackType.ContextClick); showSearch = true; menuOpen = false },
+                icon = { Icon(Icons.Rounded.Search, null) },
+                text = { Text(stringResource(R.string.search)) },
+            )
+            FloatingActionButtonMenuItem(
                 onClick = { tick(HapticFeedbackType.ContextClick); showLegend = !showLegend; menuOpen = false },
                 icon = { Icon(Icons.Rounded.Layers, null) },
                 text = { Text(stringResource(R.string.legend)) },
@@ -185,6 +196,14 @@ fun MapScreen(
 
     if (showSettings) {
         SettingsDialog(settings, onDismiss = { showSettings = false }, onLanguageChanged = onLanguageChanged, onOpenOffline = { showOffline = true }, tick = ::tick)
+    }
+    if (showSearch) {
+        SearchDialog(
+            language = if (ukrainian) "uk" else "en",
+            onPick = { jump = LinkCamera(it.zoom, it.lat, it.lon); jumpToken++; showSearch = false },
+            onDismiss = { showSearch = false },
+            tick = ::tick,
+        )
     }
     if (showOffline) {
         OfflineDialog(settings.baseMap, viewport, onDismiss = { showOffline = false }, tick = ::tick)

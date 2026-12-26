@@ -14,7 +14,6 @@ import org.maplibre.android.offline.OfflineRegion
 import org.maplibre.android.offline.OfflineRegionError
 import org.maplibre.android.offline.OfflineRegionStatus
 import org.maplibre.android.offline.OfflineTilePyramidRegionDefinition
-import java.io.File
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.floor
@@ -149,17 +148,15 @@ class OfflineViewModel(private val app: Application) : AndroidViewModel(app) {
         })
     }
 
-    /** MapLibre needs a style *URL* for a region, so built-in JSON styles are written to a file first. */
+    /**
+     * MapLibre's offline downloader fetches the style through its network source, so it needs an https URL
+     * (a `file://` style does not work). The two small styles in `/styles` reference exactly the same
+     * tiles and glyphs as [MapStyle.json], so the downloaded data is reused by the displayed map.
+     */
     private fun styleUrl(base: BaseMap): String = when (base) {
         BaseMap.DETAILED -> MapStyle.DETAILED_URL
-        BaseMap.STANDARD -> fileUrl("standard.json", MapStyle.json(ukrainian = true, dark = true))
-        BaseMap.SATELLITE -> fileUrl("satellite.json", MapStyle.json(ukrainian = true, dark = true, satellite = true))
-    }
-
-    private fun fileUrl(name: String, json: String): String {
-        val f = File(app.filesDir, "offline-styles").apply { mkdirs() }.resolve(name)
-        f.writeText(json)
-        return "file://${f.absolutePath}"
+        BaseMap.STANDARD -> MapStyle.OFFLINE_STANDARD_URL
+        BaseMap.SATELLITE -> MapStyle.OFFLINE_SATELLITE_URL
     }
 
     companion object {

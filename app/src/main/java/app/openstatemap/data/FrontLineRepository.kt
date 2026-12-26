@@ -59,7 +59,7 @@ class FrontLineRepository(context: Context) {
     private fun get(url: String): String {
         val req = Request.Builder()
             .url(url)
-            .header("User-Agent", "OpenStateMap/0.2 (+https://github.com/dorfandiysoftware-glitch/OpenStateMap)")
+            .header("User-Agent", "OpenStateMap/0.3 (+https://github.com/dorfandiysoftware-glitch/OpenStateMap)")
             .header("Accept", "application/json")
             .build()
         client.newCall(req).execute().use { resp ->

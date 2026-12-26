@@ -23,6 +23,10 @@ object MapStyle {
     /** OpenFreeMap's general-purpose Liberty style, offered as the "Detailed" base map. */
     const val DETAILED_URL = "https://tiles.openfreemap.org/styles/liberty"
 
+    private const val RAW = "https://raw.githubusercontent.com/dorfandiysoftware-glitch/OpenStateMap/main/styles"
+    const val OFFLINE_STANDARD_URL = "$RAW/offline-standard.json"
+    const val OFFLINE_SATELLITE_URL = "$RAW/offline-satellite.json"
+
     private const val SAT_TILES = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg"
 
     fun json(ukrainian: Boolean, dark: Boolean = true, satellite: Boolean = false): String {

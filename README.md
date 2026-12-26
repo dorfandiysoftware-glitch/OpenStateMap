@@ -18,6 +18,8 @@ An unofficial, open-source Android viewer for the front line in Ukraine, built a
 
 **History** – browse older snapshots with arrows, a calendar or a slider (pick the style in Settings).
 
+**Search** – Menu → Search finds towns and villages in Ukraine (Nominatim / OpenStreetMap, sent on submit only) and flies the map there.
+
 **Offline maps** – Settings → Accessibility → Offline maps. Download Ukraine (overview or detailed) or the visible area for the current base map; pause, resume or delete regions. The latest front-line snapshot is cached after every successful refresh.
 
 **DeepStateMap links** – `https://deepstatemap.live/...#zoom/lat/lon` and `https://www.deepstatemap.live/...` open in the app at the linked position.
@@ -30,6 +32,7 @@ These domains are not ours, so Android cannot verify them for the app. After ins
 | What | Source | Notes |
 |---|---|---|
 | Front line, history | DeepStateMap (`deepstatemap.live`) | Their public API is meant for volunteer and non-commercial projects. Ask them for permission before distributing builds. The endpoints used (`/api/history/last`, `/api/history/public`, `/api/history/<id>/geojson`) come from public descriptions and may change. |
+| Place search | [Nominatim](https://nominatim.org) (OpenStreetMap data, ODbL) | Your query is sent to nominatim.openstreetmap.org; no other data. |
 | Base map | OpenStreetMap data via [OpenFreeMap](https://openfreemap.org) | No API key. Please keep offline downloads to areas you need. |
 | Satellite | [EOX Sentinel-2 cloudless](https://s2maps.eu) | Contains modified Copernicus Sentinel data, CC BY-NC-SA 4.0 (non-commercial). |
 | Renderer | [MapLibre Native](https://maplibre.org) | BSD-2-Clause |
