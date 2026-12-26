@@ -99,6 +99,8 @@ fun MapScreen(
     val insets = WindowInsets.safeDrawing
     val toolbarSpace = 96.dp
     val numbers = NumberFormat.getIntegerInstance(locale)
+    var viewport by remember { mutableStateOf<Pair<org.maplibre.android.geometry.LatLngBounds, Double>?>(null) }
+    var showOffline by remember { mutableStateOf(false) }
     var center by remember { mutableStateOf<Pair<Double, Double>?>(null) }
     val imperial = settings.imperial
 
@@ -113,6 +115,7 @@ fun MapScreen(
             cameraToken = cameraToken,
             onFeature = { feature = it; if (it != null) tick(HapticFeedbackType.ContextClick) },
             onCenter = { la, lo -> center = la to lo },
+            onViewport = { b, z -> viewport = b to z },
             insetTopPx = insets.getTop(density),
             bottomBarPx = insets.getBottom(density) + with(density) { toolbarSpace.toPx() }.toInt(),
             modifier = Modifier.fillMaxSize(),
@@ -181,7 +184,10 @@ fun MapScreen(
     }
 
     if (showSettings) {
-        SettingsDialog(settings, onDismiss = { showSettings = false }, onLanguageChanged = onLanguageChanged, tick = ::tick)
+        SettingsDialog(settings, onDismiss = { showSettings = false }, onLanguageChanged = onLanguageChanged, onOpenOffline = { showOffline = true }, tick = ::tick)
+    }
+    if (showOffline) {
+        OfflineDialog(settings.baseMap, viewport, onDismiss = { showOffline = false }, tick = ::tick)
     }
 }
 

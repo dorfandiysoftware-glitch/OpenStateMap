@@ -1,5 +1,7 @@
 package app.openstatemap.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,6 +44,7 @@ fun SettingsDialog(
     settings: Settings,
     onDismiss: () -> Unit,
     onLanguageChanged: () -> Unit,
+    onOpenOffline: () -> Unit,
     tick: (HapticFeedbackType) -> Unit,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -114,7 +117,16 @@ fun SettingsDialog(
                         SwitchRow(stringResource(R.string.setting_center), stringResource(R.string.setting_center_desc), settings.centerMarker) { tick(onOff(it)); settings.updateCenterMarker(it) }
                         SwitchRow(stringResource(R.string.setting_imperial), stringResource(R.string.setting_imperial_desc), settings.imperial) { tick(onOff(it)); settings.updateImperial(it) }
                         SwitchRow(stringResource(R.string.setting_borders), stringResource(R.string.setting_borders_desc), settings.polygonBorders) { tick(onOff(it)); settings.updatePolygonBorders(it) }
+                    }
+                    Section(stringResource(R.string.setting_accessibility)) {
                         SwitchRow(stringResource(R.string.setting_animations), stringResource(R.string.setting_animations_desc), settings.animations) { tick(onOff(it)); settings.updateAnimations(it) }
+                        Row(
+                            Modifier.fillMaxWidth().clickable { tick(HapticFeedbackType.ContextClick); onOpenOffline() }.padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(stringResource(R.string.offline_maps), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null)
+                        }
                     }
                     Section(stringResource(R.string.setting_history)) {
                         Choice(

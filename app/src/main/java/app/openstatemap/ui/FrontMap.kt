@@ -217,6 +217,7 @@ fun FrontMap(
     cameraToken: Int,
     onFeature: (FeatureInfo?) -> Unit,
     onCenter: (Double, Double) -> Unit,
+    onViewport: (org.maplibre.android.geometry.LatLngBounds, Double) -> Unit,
     insetTopPx: Int,
     bottomBarPx: Int,
     modifier: Modifier = Modifier,
@@ -229,6 +230,7 @@ fun FrontMap(
     val uk by rememberUpdatedState(ukrainianLabels)
     val onFeatureState by rememberUpdatedState(onFeature)
     val onCenterState by rememberUpdatedState(onCenter)
+    val onViewportState by rememberUpdatedState(onViewport)
     val animate by rememberUpdatedState(options.animations)
     val density = context.resources.displayMetrics.density
 
@@ -265,7 +267,10 @@ fun FrontMap(
                     true
                 }
             }
-            m.addOnCameraIdleListener { m.cameraPosition.target?.let { t -> onCenterState(t.latitude, t.longitude) } }
+            m.addOnCameraIdleListener {
+                m.cameraPosition.target?.let { t -> onCenterState(t.latitude, t.longitude) }
+                onViewportState(m.projection.visibleRegion.latLngBounds, m.cameraPosition.zoom)
+            }
             map = m
         }
         onDispose { lifecycle.removeObserver(observer) }

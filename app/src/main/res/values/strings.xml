@@ -70,4 +70,22 @@
     <string name="setting_borders_desc">Outline occupied, liberated and gray areas</string>
     <string name="setting_animations">Animations</string>
     <string name="setting_animations_desc">Animated camera moves</string>
+    <string name="setting_accessibility">Accessibility</string>
+    <string name="offline_maps">Offline maps</string>
+    <string name="offline_intro">Saves map tiles for the current base map (%1$s) so the map works without internet. The front line itself is cached after every successful refresh.</string>
+    <string name="offline_download">Download</string>
+    <string name="offline_ukraine_overview">Ukraine, overview</string>
+    <string name="offline_ukraine_detailed">Ukraine, detailed</string>
+    <string name="offline_visible_area">Visible area</string>
+    <string name="offline_saved">Saved regions</string>
+    <string name="offline_none">Nothing saved yet</string>
+    <string name="offline_done">Ready · %1$s</string>
+    <string name="offline_progress">%1$d%% · %2$s</string>
+    <string name="offline_pause">Pause</string>
+    <string name="offline_resume">Resume</string>
+    <string name="offline_delete">Delete</string>
+    <string name="offline_too_large">That area is too large (%1$d tiles). Zoom in and try again.</string>
+    <string name="offline_no_viewport">Close this window and move the map first.</string>
+    <string name="offline_failed">Error: %1$s</string>
+    <string name="offline_note">Map tiles come from OpenFreeMap (Standard, Detailed) and EOX Sentinel-2 cloudless (Satellite, non-commercial). Please keep downloads to the areas you need.</string>
 </resources>

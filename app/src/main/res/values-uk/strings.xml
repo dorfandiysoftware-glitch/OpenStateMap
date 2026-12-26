@@ -70,4 +70,22 @@
     <string name="setting_borders_desc">Контур окупованих, звільнених і сірих ділянок</string>
     <string name="setting_animations">Анімації</string>
     <string name="setting_animations_desc">Анімовані переміщення камери</string>
+    <string name="setting_accessibility">Доступність</string>
+    <string name="offline_maps">Офлайн-мапи</string>
+    <string name="offline_intro">Зберігає тайли поточного виду мапи (%1$s), щоб вона працювала без інтернету. Сама лінія фронту кешується після кожного успішного оновлення.</string>
+    <string name="offline_download">Завантажити</string>
+    <string name="offline_ukraine_overview">Україна, оглядова</string>
+    <string name="offline_ukraine_detailed">Україна, детальна</string>
+    <string name="offline_visible_area">Видима ділянка</string>
+    <string name="offline_saved">Збережені регіони</string>
+    <string name="offline_none">Поки нічого не збережено</string>
+    <string name="offline_done">Готово · %1$s</string>
+    <string name="offline_progress">%1$d%% · %2$s</string>
+    <string name="offline_pause">Пауза</string>
+    <string name="offline_resume">Продовжити</string>
+    <string name="offline_delete">Видалити</string>
+    <string name="offline_too_large">Ділянка завелика (%1$d тайлів). Наблизьте мапу й спробуйте знову.</string>
+    <string name="offline_no_viewport">Закрийте вікно й спершу посуньте мапу.</string>
+    <string name="offline_failed">Помилка: %1$s</string>
+    <string name="offline_note">Тайли надають OpenFreeMap (Стандартний, Детальний) і EOX Sentinel-2 cloudless (Супутник, некомерційно). Завантажуйте лише потрібні ділянки.</string>
 </resources>
