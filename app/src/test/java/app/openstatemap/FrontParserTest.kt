@@ -62,15 +62,15 @@ class FrontParserTest {
         assertEquals(listOf("unit", "airport"), kinds(r))
         val p = JSONObject(r.geoJson).getJSONArray("features").getJSONObject(0).getJSONObject("properties")
         assertEquals("12th Army Corps", p.getString("_desc_en"))
-        assertEquals("pin-unit", p.getString("_img"))
-        assertEquals("pin-airport", JSONObject(r.geoJson).getJSONArray("features").getJSONObject(1).getJSONObject("properties").getString("_img"))
+        assertEquals("unit", p.getString("_img"))
+        assertEquals("airport", JSONObject(r.geoJson).getJSONArray("features").getJSONObject(1).getJSONObject("properties").getString("_img"))
     }
 
     @Test fun areaOfOneDegreeSquareNearEquator() {
-        // 1° x 1° at the equator is about 12 364 km².
+        // 1° x 1° at the equator is about 12 392 km² (Turf convention, R = 6378.137 km).
         val sq = """{"type":"Feature","properties":{"name":"Occupied"},"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}}"""
         val r = FrontParser.process(fc(sq))
-        assertEquals(12364.0, r.legend.single().areaKm2, 60.0)
+        assertEquals(12392.0, r.legend.single().areaKm2, 60.0)
     }
 
     @Test fun holesAreSubtracted() {

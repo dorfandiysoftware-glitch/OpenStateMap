@@ -3,6 +3,7 @@ package app.openstatemap.ui
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PointF
 import android.graphics.RectF
 import android.view.Gravity
@@ -21,6 +22,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.PathParser
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import app.openstatemap.BaseMap
+import app.openstatemap.MapOptions
 import app.openstatemap.data.FrontParser
 import app.openstatemap.data.LinkCamera
 import app.openstatemap.map.MapStyle
@@ -44,34 +47,57 @@ data class FeatureInfo(val title: String, val description: String, val kind: Str
 
 private const val PLANE = "M21,16v-2l-8,-5V3.5c0,-0.83 -0.67,-1.5 -1.5,-1.5S10,2.67 10,3.5V9l-8,5v2l8,-2.5V19l-2,1.5V22l3.5,-1l3.5,1v-1.5L13,19v-5.5L21,16z"
 
-/** Round map pins drawn in code: red cross for enemy units, blue plane for airports, white dot for other places. */
-private fun pin(kind: String, density: Float): Bitmap {
+/** Map pins drawn in code. Round by default; [nato] draws APP-6-style diamond frames instead. */
+private fun pin(kind: String, nato: Boolean, density: Float): Bitmap {
     val size = (30 * density).toInt()
     val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val c = Canvas(bmp)
     val r = size / 2f
     val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
+    val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 2.6f * density; strokeCap = Paint.Cap.ROUND }
     val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2f * density; color = 0xFF000000.toInt() }
+    fill.color = when (kind) {
+        "airport" -> 0xFF4DA3FF.toInt()
+        "railway" -> 0xFFFF9F0A.toInt()
+        "place" -> 0xFFFFFFFF.toInt()
+        else -> 0xFFE5484D.toInt()
+    }
+    fun frame(scale: Float) {
+        if (nato && kind != "place") {
+            val k = r * scale
+            val diamond = Path().apply { moveTo(r, r - k); lineTo(r + k, r); lineTo(r, r + k); lineTo(r - k, r); close() }
+            c.drawPath(diamond, fill); c.drawPath(diamond, ring)
+        } else {
+            c.drawCircle(r, r, r * scale - density, fill); c.drawCircle(r, r, r * scale - density, ring)
+        }
+    }
     when (kind) {
-        "pin-unit" -> {
-            fill.color = 0xFFE5484D.toInt()
-            c.drawCircle(r, r, r - density, fill); c.drawCircle(r, r, r - density, ring)
-            glyph.style = Paint.Style.STROKE; glyph.strokeWidth = 3f * density; glyph.strokeCap = Paint.Cap.ROUND
-            val d = size * 0.28f
+        "unit" -> {
+            frame(1f)
+            val d = size * if (nato) 0.2f else 0.26f
             c.drawLine(r - d, r - d, r + d, r + d, glyph); c.drawLine(r - d, r + d, r + d, r - d, glyph)
         }
-        "pin-airport" -> {
-            fill.color = 0xFF4DA3FF.toInt()
-            c.drawCircle(r, r, r - density, fill); c.drawCircle(r, r, r - density, ring)
+        "hq" -> {
+            frame(1f)
+            val d = size * 0.14f
+            c.drawLine(r - d, r - d, r + d, r + d, glyph); c.drawLine(r - d, r + d, r + d, r - d, glyph)
+        }
+        "railway" -> {
+            frame(1f)
+            val d = size * 0.22f
+            c.drawLine(r - d, r - d / 2, r + d, r - d / 2, glyph); c.drawLine(r - d, r + d / 2, r + d, r + d / 2, glyph)
+        }
+        "airport" -> {
+            frame(1f)
+            val plane = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
             val path = PathParser.createPathFromPathData(PLANE)
-            val scale = size * 0.62f / 24f
-            c.save(); c.translate(size * 0.19f, size * 0.19f); c.scale(scale, scale); c.drawPath(path, glyph); c.restore()
+            val scale = size * (if (nato) 0.5f else 0.62f) / 24f
+            val off = (size - 24f * scale) / 2f
+            c.save(); c.translate(off, off); c.scale(scale, scale); c.drawPath(path, plane); c.restore()
         }
         else -> {
             fill.color = 0xFFFFFFFF.toInt()
-            val rr = r * 0.55f
-            c.drawCircle(r, r, rr, fill); c.drawCircle(r, r, rr, ring)
+            c.drawCircle(r, r, r * 0.55f, fill); c.drawCircle(r, r, r * 0.55f, ring)
         }
     }
     return bmp
@@ -82,34 +108,75 @@ private fun kindIs(vararg kinds: String): Expression =
 
 private fun colorExpr(): Expression = Expression.toColor(Expression.get("_color"))
 
-private fun applyFront(style: Style, geoJson: String, ukrainian: Boolean, density: Float) {
+private fun addBelowLabels(style: Style, layer: org.maplibre.android.style.layers.Layer) {
+    if (style.getLayer(MapStyle.BEFORE_LABELS) != null) style.addLayerBelow(layer, MapStyle.BEFORE_LABELS) else style.addLayer(layer)
+}
+
+/** Shows or hides parts of the front line according to the user's options. Safe to call before the layers exist. */
+private fun updateLayers(style: Style, o: MapOptions) {
+    val point = buildList {
+        if (o.units) add(FrontParser.UNIT)
+        if (o.hq) add(FrontParser.HQ)
+        if (o.airfields) add(FrontParser.AIRPORT)
+        if (o.railways) add(FrontParser.RAILWAY)
+        add(FrontParser.PLACE)
+    }
+    val areas = buildList {
+        add(FrontParser.OCCUPIED); add(FrontParser.LIBERATED); add(FrontParser.GRAY)
+        if (o.directions) add(FrontParser.DIRECTION)
+        if (o.fortifications) add(FrontParser.FORT)
+    }
+    val lines = buildList {
+        if (o.polygonBorders) { add(FrontParser.OCCUPIED); add(FrontParser.LIBERATED); add(FrontParser.GRAY) }
+        add(FrontParser.LINE)
+        if (o.directions) add(FrontParser.DIRECTION)
+        if (o.fortifications) add(FrontParser.FORT)
+        if (o.railways) add(FrontParser.RAILWAY)
+    }
+    style.getLayerAs<FillLayer>("front-fill")?.setFilter(kindIs(*areas.toTypedArray()))
+    style.getLayerAs<LineLayer>("front-line")?.let {
+        it.setFilter(kindIs(*lines.toTypedArray()))
+        it.setProperties(PropertyFactory.lineWidth(if (o.fortSimple) 1f else 1.8f))
+    }
+    style.getLayerAs<SymbolLayer>("front-points")?.let {
+        it.setFilter(kindIs(*point.toTypedArray()))
+        it.setProperties(PropertyFactory.iconImage(Expression.concat(Expression.literal(if (o.nato) "nato-" else "pin-"), Expression.get("_img"))))
+    }
+    style.getLayerAs<SymbolLayer>("front-labels")?.setFilter(kindIs(*point.toTypedArray()))
+}
+
+private fun applyFront(style: Style, geoJson: String, ukrainian: Boolean, density: Float, options: MapOptions) {
     val existing = style.getSourceAs<GeoJsonSource>(SRC)
     if (existing != null) {
         existing.setGeoJson(geoJson)
+        updateLayers(style, options)
         return
     }
     val labelKey = if (ukrainian) "_label_uk" else "_label_en"
-    listOf("pin-unit", "pin-airport", "pin-place").forEach { style.addImage(it, pin(it, density)) }
+    for (k in listOf("unit", "airport", "hq", "railway", "place")) {
+        style.addImage("pin-$k", pin(k, false, density))
+        style.addImage("nato-$k", pin(k, true, density))
+    }
     style.addSource(GeoJsonSource(SRC, geoJson))
-    style.addLayerBelow(
+    addBelowLabels(
+        style,
         FillLayer("front-fill", SRC).withProperties(
             PropertyFactory.fillColor(colorExpr()),
             PropertyFactory.fillOpacity(0.32f),
         ),
-        MapStyle.BEFORE_LABELS,
     )
-    style.addLayerBelow(
+    addBelowLabels(
+        style,
         LineLayer("front-line", SRC).withProperties(
             PropertyFactory.lineColor(colorExpr()),
-            PropertyFactory.lineWidth(1.6f),
+            PropertyFactory.lineWidth(1.8f),
             PropertyFactory.lineCap("round"),
             PropertyFactory.lineJoin("round"),
         ),
-        MapStyle.BEFORE_LABELS,
     )
     style.addLayer(
         SymbolLayer("front-points", SRC).withProperties(
-            PropertyFactory.iconImage(Expression.get("_img")),
+            PropertyFactory.iconImage(Expression.concat(Expression.literal("pin-"), Expression.get("_img"))),
             PropertyFactory.iconAllowOverlap(true),
             PropertyFactory.iconIgnorePlacement(true),
             PropertyFactory.iconSize(
@@ -129,10 +196,10 @@ private fun applyFront(style: Style, geoJson: String, ukrainian: Boolean, densit
             PropertyFactory.textAnchor("top"),
             PropertyFactory.textOptional(true),
         ).also {
-            it.setFilter(kindIs(FrontParser.UNIT, FrontParser.PLACE, FrontParser.AIRPORT))
             it.setMinZoom(5.5f)
         }
     )
+    updateLayers(style, options)
 }
 
 /**
@@ -145,9 +212,11 @@ fun FrontMap(
     version: Int,
     ukrainianLabels: Boolean,
     darkMap: Boolean,
+    options: MapOptions,
     camera: LinkCamera?,
     cameraToken: Int,
     onFeature: (FeatureInfo?) -> Unit,
+    onCenter: (Double, Double) -> Unit,
     insetTopPx: Int,
     bottomBarPx: Int,
     modifier: Modifier = Modifier,
@@ -159,6 +228,8 @@ fun FrontMap(
     var style by remember { mutableStateOf<Style?>(null) }
     val uk by rememberUpdatedState(ukrainianLabels)
     val onFeatureState by rememberUpdatedState(onFeature)
+    val onCenterState by rememberUpdatedState(onCenter)
+    val animate by rememberUpdatedState(options.animations)
     val density = context.resources.displayMetrics.density
 
     DisposableEffect(lifecycle, mapView) {
@@ -194,22 +265,34 @@ fun FrontMap(
                     true
                 }
             }
+            m.addOnCameraIdleListener { m.cameraPosition.target?.let { t -> onCenterState(t.latitude, t.longitude) } }
             map = m
         }
         onDispose { lifecycle.removeObserver(observer) }
     }
 
     // (Re)load the base style when the map is ready or the label language / theme changes.
-    LaunchedEffect(map, ukrainianLabels, darkMap) {
+    LaunchedEffect(map, ukrainianLabels, darkMap, options.baseMap) {
         val m = map ?: return@LaunchedEffect
         style = null
-        m.setStyle(Style.Builder().fromJson(MapStyle.json(ukrainianLabels, darkMap))) { loaded -> style = loaded }
+        val builder = when (options.baseMap) {
+            BaseMap.STANDARD -> Style.Builder().fromJson(MapStyle.json(ukrainianLabels, darkMap))
+            BaseMap.SATELLITE -> Style.Builder().fromJson(MapStyle.json(ukrainianLabels, true, satellite = true))
+            BaseMap.DETAILED -> Style.Builder().fromUri(MapStyle.DETAILED_URL)
+        }
+        m.setStyle(builder) { loaded -> style = loaded }
     }
 
     // Draw / update the front line.
     LaunchedEffect(style, geoJson, version) {
         val s = style ?: return@LaunchedEffect
-        if (geoJson != null) applyFront(s, geoJson, uk, density)
+        if (geoJson != null) applyFront(s, geoJson, uk, density, options)
+    }
+
+    // Marker / border toggles only re-filter the existing layers.
+    LaunchedEffect(style, options) {
+        val s = style ?: return@LaunchedEffect
+        updateLayers(s, options)
     }
 
     // Keep the compass below the status bar and the "i" attribution button above our toolbar.
@@ -225,7 +308,8 @@ fun FrontMap(
     LaunchedEffect(map, cameraToken) {
         val m = map ?: return@LaunchedEffect
         val c = camera ?: return@LaunchedEffect
-        m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(c.lat, c.lon), c.zoom))
+        val update = CameraUpdateFactory.newLatLngZoom(LatLng(c.lat, c.lon), c.zoom)
+        if (animate) m.animateCamera(update) else m.moveCamera(update)
     }
 
     AndroidView(factory = { mapView }, modifier = modifier)

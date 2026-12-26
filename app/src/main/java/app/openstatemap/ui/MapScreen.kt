@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CenterFocusWeak
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.Menu
@@ -54,6 +55,11 @@ fun parseColor(hex: String, fallback: Color = Color(0xFFE5484D)): Color =
     try { Color(android.graphics.Color.parseColor(hex)) } catch (_: Exception) { fallback }
 
 @Composable
+fun areaText(km2: Double, imperial: Boolean, numbers: NumberFormat): String =
+    if (imperial) stringResource(R.string.area_mi2, numbers.format(km2 * 0.386102))
+    else stringResource(R.string.area_km2, numbers.format(km2))
+
+@Composable
 fun kindName(kind: String): String = when (kind) {
     FrontParser.OCCUPIED -> stringResource(R.string.kind_occupied)
     FrontParser.LIBERATED -> stringResource(R.string.kind_liberated)
@@ -62,6 +68,9 @@ fun kindName(kind: String): String = when (kind) {
     FrontParser.UNIT -> stringResource(R.string.kind_unit)
     FrontParser.PLACE -> stringResource(R.string.kind_place)
     FrontParser.AIRPORT -> stringResource(R.string.kind_airport)
+    FrontParser.HQ -> stringResource(R.string.kind_hq)
+    FrontParser.RAILWAY -> stringResource(R.string.kind_railway)
+    FrontParser.DIRECTION -> stringResource(R.string.kind_direction)
     else -> stringResource(R.string.kind_gray)
 }
 
@@ -90,6 +99,8 @@ fun MapScreen(
     val insets = WindowInsets.safeDrawing
     val toolbarSpace = 96.dp
     val numbers = NumberFormat.getIntegerInstance(locale)
+    var center by remember { mutableStateOf<Pair<Double, Double>?>(null) }
+    val imperial = settings.imperial
 
     Box(Modifier.fillMaxSize()) {
         FrontMap(
@@ -97,9 +108,11 @@ fun MapScreen(
             version = state.version,
             ukrainianLabels = ukrainian,
             darkMap = darkMap,
+            options = settings.mapOptions,
             camera = camera,
             cameraToken = cameraToken,
             onFeature = { feature = it; if (it != null) tick(HapticFeedbackType.ContextClick) },
+            onCenter = { la, lo -> center = la to lo },
             insetTopPx = insets.getTop(density),
             bottomBarPx = insets.getBottom(density) + with(density) { toolbarSpace.toPx() }.toInt(),
             modifier = Modifier.fillMaxSize(),
@@ -120,18 +133,29 @@ fun MapScreen(
                                 Text(kindName(info.kind), style = MaterialTheme.typography.labelLargeEmphasized, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             if (info.title.isNotBlank()) Text(info.title, style = MaterialTheme.typography.titleMediumEmphasized)
-                            if (info.areaKm2 > 0) Text(stringResource(R.string.area_km2, numbers.format(info.areaKm2)), style = MaterialTheme.typography.bodyMedium)
+                            if (info.areaKm2 > 0) Text(areaText(info.areaKm2, imperial, numbers), style = MaterialTheme.typography.bodyMedium)
                             if (info.description.isNotBlank()) Text(info.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         IconButton(onClick = { feature = null }) { Icon(Icons.Rounded.Close, stringResource(R.string.close)) }
                     }
                 }
             }
-            if (showLegend) LegendCard(state.front?.legend.orEmpty(), numbers)
+            if (showLegend) LegendCard(state.front?.legend.orEmpty(), numbers, imperial)
         }
 
         Box(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(12.dp)) {
             HistoryBar(state, settings.historyMode, locale, ::tick, onRefresh, onSelect, onSelectLatest, onSelectDate)
+        }
+
+        if (settings.centerMarker) {
+            Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Rounded.CenterFocusWeak, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
+                center?.let { (la, lo) ->
+                    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)) {
+                        Text(String.format(java.util.Locale.US, "%.5f, %.5f", la, lo), Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
         }
 
         FloatingActionButtonMenu(
@@ -162,7 +186,7 @@ fun MapScreen(
 }
 
 @Composable
-private fun LegendCard(legend: List<FrontParser.LegendEntry>, numbers: NumberFormat) {
+private fun LegendCard(legend: List<FrontParser.LegendEntry>, numbers: NumberFormat, imperial: Boolean) {
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(stringResource(R.string.legend), style = MaterialTheme.typography.titleSmallEmphasized)
@@ -174,7 +198,7 @@ private fun LegendCard(legend: List<FrontParser.LegendEntry>, numbers: NumberFor
                     Box(Modifier.size(16.dp).clip(CircleShape).background(parseColor(e.color)))
                     Text(kindName(e.kind), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     if (e.areaKm2 >= 1.0) {
-                        Text(stringResource(R.string.area_km2, numbers.format(e.areaKm2)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(areaText(e.areaKm2, imperial, numbers), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }

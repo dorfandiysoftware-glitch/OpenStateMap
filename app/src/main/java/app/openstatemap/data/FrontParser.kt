@@ -21,20 +21,24 @@ object FrontParser {
     const val FORT = "fort"
     const val AREA = "area"
     const val AIRPORT = "airport"
+    const val HQ = "hq"
+    const val RAILWAY = "railway"
+    const val DIRECTION = "direction"
     const val UNIT = "unit"
     const val PLACE = "place"
     const val LINE = "line"
 
     private val DEFAULT_COLOR = mapOf(
         OCCUPIED to "#E5484D", LIBERATED to "#34C759", GRAY to "#9AA0A6", FORT to "#FF9F0A",
-        AREA to "#9AA0A6", UNIT to "#E5484D", PLACE to "#FFFFFF", LINE to "#FF9F0A", AIRPORT to "#4DA3FF",
+        AREA to "#9AA0A6", UNIT to "#E5484D", PLACE to "#FFFFFF", LINE to "#FF9F0A", AIRPORT to "#4DA3FF", HQ to "#E5484D", RAILWAY to "#FF9F0A", DIRECTION to "#FF6B6B",
     )
-    private val LEGEND_KINDS = listOf(OCCUPIED, LIBERATED, GRAY, FORT, UNIT, AIRPORT)
+    private val PIN_KINDS = setOf(UNIT, AIRPORT, HQ, RAILWAY)
+    private val LEGEND_KINDS = listOf(OCCUPIED, LIBERATED, GRAY, FORT, UNIT, HQ, AIRPORT, RAILWAY, DIRECTION)
     private val HEX = Regex("""^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$""")
     private val STYLE_URL = Regex("""#(?:line|poly|icon|style)[-_]([0-9a-fA-F]{6})""")
     private val TAGS = Regex("<[^>]*>")
     private val ICON = Regex("""\{icon=([^}]*)\}""", RegexOption.IGNORE_CASE)
-    private const val EARTH_KM = 6371.0088
+    private const val EARTH_KM = 6378.137
     private val UNIT_WORDS = Regex("(division|brigade|regiment|battalion|army|corps|detachment|garrison|дивіз|бригад|полк|батальй|армі|корпус|загін|гарнізон|дивиз|батальон)", RegexOption.IGNORE_CASE)
 
     fun hasCyrillic(s: String) = s.any { it in '\u0400'..'\u04FF' }
@@ -83,8 +87,11 @@ object FrontParser {
         val n = name.lowercase()
         val ic = icon.orEmpty().lowercase()
         val isPoint = type == "Point" || type == "MultiPoint"
+        if (listOf("arrow", "attack", "direction", "naprya").any { ic.contains(it) }) return DIRECTION
         if (isPoint) return when {
             ic.contains("air") || ic.contains("aero") -> AIRPORT
+            listOf("hq", "head", "shtab", "stab", "command").any { ic.contains(it) } -> HQ
+            listOf("rail", "zal", "train").any { ic.contains(it) } -> RAILWAY
             ic.contains("enemy") -> UNIT
             UNIT_WORDS.containsMatchIn(n) -> UNIT
             else -> PLACE
@@ -100,17 +107,29 @@ object FrontParser {
         }
     }
 
+    /**
+     * Ring area exactly as Turf.js computes it (DeepStateMap's numbers match this convention):
+     * sum of (λ[i+1] − λ[i−1])·sin φ[i] over a closed ring, scaled by the equatorial radius.
+     */
     private fun ringKm2(ring: JSONArray): Double {
-        var sum = 0.0
-        for (i in 0 until ring.length() - 1) {
-            val a = ring.optJSONArray(i) ?: continue
-            val b = ring.optJSONArray(i + 1) ?: continue
-            var dl = Math.toRadians(b.optDouble(0) - a.optDouble(0))
-            while (dl > Math.PI) dl -= 2 * Math.PI
-            while (dl < -Math.PI) dl += 2 * Math.PI
-            sum += dl * (2 + Math.sin(Math.toRadians(a.optDouble(1))) + Math.sin(Math.toRadians(b.optDouble(1))))
+        val n = ring.length()
+        if (n <= 2) return 0.0
+        var total = 0.0
+        for (i in 0 until n) {
+            val lower: Int
+            val middle: Int
+            val upper: Int
+            when (i) {
+                n - 2 -> { lower = n - 2; middle = n - 1; upper = 0 }
+                n - 1 -> { lower = n - 1; middle = 0; upper = 1 }
+                else -> { lower = i; middle = i + 1; upper = i + 2 }
+            }
+            val p1 = ring.optJSONArray(lower) ?: continue
+            val p2 = ring.optJSONArray(middle) ?: continue
+            val p3 = ring.optJSONArray(upper) ?: continue
+            total += (Math.toRadians(p3.optDouble(0)) - Math.toRadians(p1.optDouble(0))) * Math.sin(Math.toRadians(p2.optDouble(1)))
         }
-        return Math.abs(sum) * EARTH_KM * EARTH_KM / 2
+        return Math.abs(total * EARTH_KM * EARTH_KM / 2)
     }
 
     private fun polygonKm2(rings: JSONArray): Double {
@@ -171,7 +190,7 @@ object FrontParser {
                     .put("_desc_en", pick(desc, false))
                     .put("_area", Math.round(area).toDouble())
                     .put("_icon", icon.orEmpty())
-                    .put("_img", "pin-" + if (kind == UNIT || kind == AIRPORT) kind else PLACE)
+                    .put("_img", if (kind in PIN_KINDS) kind else PLACE)
                 out.put(JSONObject().put("type", "Feature").put("geometry", g).put("properties", p))
                 if (kind in LEGEND_KINDS && kind !in legendColors) legendColors[kind] = color
                 legendArea[kind] = (legendArea[kind] ?: 0.0) + area

@@ -29,6 +29,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material.icons.rounded.Close
+import app.openstatemap.BaseMap
 import app.openstatemap.BuildConfig
 import app.openstatemap.HistoryMode
 import app.openstatemap.R
@@ -82,6 +84,38 @@ fun SettingsDialog(
                             tick(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff); settings.updateDynamicColor(it)
                         }
                     }
+                    Section(stringResource(R.string.setting_map_view)) {
+                        Choice(
+                            options = listOf(
+                                BaseMap.STANDARD to stringResource(R.string.map_standard),
+                                BaseMap.DETAILED to stringResource(R.string.map_detailed),
+                                BaseMap.SATELLITE to stringResource(R.string.map_satellite),
+                            ),
+                            selected = settings.baseMap,
+                        ) { tick(HapticFeedbackType.SegmentTick); settings.updateBaseMap(it) }
+                    }
+                    Section(stringResource(R.string.setting_markers), action = {
+                        TextButton(onClick = { tick(HapticFeedbackType.ContextClick); settings.setAllMarkers(!settings.allMarkersOn) }) {
+                            Text(stringResource(if (settings.allMarkersOn) R.string.hide_all else R.string.show_all))
+                        }
+                    }) {
+                        SwitchRow(stringResource(R.string.setting_nato), stringResource(R.string.setting_nato_desc), settings.nato) { tick(onOff(it)); settings.updateNato(it) }
+                        SwitchRow(stringResource(R.string.kind_unit), null, settings.units) { tick(onOff(it)); settings.updateUnits(it) }
+                        SwitchRow(stringResource(R.string.kind_hq), null, settings.hq) { tick(onOff(it)); settings.updateHq(it) }
+                        SwitchRow(stringResource(R.string.kind_airport), null, settings.airfields) { tick(onOff(it)); settings.updateAirfields(it) }
+                        SwitchRow(stringResource(R.string.kind_direction), null, settings.directions) { tick(onOff(it)); settings.updateDirections(it) }
+                        SwitchRow(stringResource(R.string.kind_railway), null, settings.railways) { tick(onOff(it)); settings.updateRailways(it) }
+                    }
+                    Section(stringResource(R.string.setting_fort)) {
+                        SwitchRow(stringResource(R.string.setting_fort_show), null, settings.fortifications) { tick(onOff(it)); settings.updateFortifications(it) }
+                        SwitchRow(stringResource(R.string.setting_fort_simple), null, settings.fortSimple) { tick(onOff(it)); settings.updateFortSimple(it) }
+                    }
+                    Section(stringResource(R.string.setting_general)) {
+                        SwitchRow(stringResource(R.string.setting_center), stringResource(R.string.setting_center_desc), settings.centerMarker) { tick(onOff(it)); settings.updateCenterMarker(it) }
+                        SwitchRow(stringResource(R.string.setting_imperial), stringResource(R.string.setting_imperial_desc), settings.imperial) { tick(onOff(it)); settings.updateImperial(it) }
+                        SwitchRow(stringResource(R.string.setting_borders), stringResource(R.string.setting_borders_desc), settings.polygonBorders) { tick(onOff(it)); settings.updatePolygonBorders(it) }
+                        SwitchRow(stringResource(R.string.setting_animations), stringResource(R.string.setting_animations_desc), settings.animations) { tick(onOff(it)); settings.updateAnimations(it) }
+                    }
                     Section(stringResource(R.string.setting_history)) {
                         Choice(
                             options = listOf(
@@ -111,10 +145,15 @@ fun SettingsDialog(
     }
 }
 
+private fun onOff(on: Boolean) = if (on) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff
+
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+private fun Section(title: String, action: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(title, style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmallEmphasized, color = MaterialTheme.colorScheme.primary)
+            action?.invoke()
+        }
         content()
     }
 }
@@ -138,18 +177,18 @@ private fun <T> Choice(options: List<Pair<T, String>>, selected: T, onSelect: (T
 }
 
 @Composable
-private fun SwitchRow(title: String, desc: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(title: String, desc: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (desc != null) Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(
             checked = checked,
             onCheckedChange = onChange,
-            thumbContent = if (checked) {
-                { Icon(Icons.Rounded.Check, null, Modifier.size(SwitchDefaults.IconSize)) }
-            } else null,
+            thumbContent = {
+                Icon(if (checked) Icons.Rounded.Check else Icons.Rounded.Close, null, Modifier.size(SwitchDefaults.IconSize))
+            },
         )
     }
 }
